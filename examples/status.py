@@ -8,7 +8,7 @@ if not 1 <= len(ids) <= 100:
 if any(not re.fullmatch(r"[1-9][0-9]{0,15}", value) or int(value) > 9007199254740991 for value in ids):
     raise SystemExit("Invalid job ID")
 response = requests.get(
-    "https://jobicy.com/api/v2/remote-jobs/status",
+    "https://jobicy.com/api/jobs/status",
     params={"ids": ",".join(ids)},
     timeout=30,
 )

@@ -28,14 +28,14 @@ Explore [Jobicy API Examples](https://github.com/Jobicy/jobicy-api-examples) for
 Get up to 200 remote jobs published in the last 7 days with cURL:
 
 ```bash
-curl "https://jobicy.com/api/v2/remote-jobs?count=200"
+curl "https://jobicy.com/api/jobs?count=200"
 ```
 
 Get Software Engineering jobs available in the USA with JavaScript:
 
 ```javascript
 const response = await fetch(
-  "https://jobicy.com/api/v2/remote-jobs?count=10&geo=usa&industry=engineering"
+  "https://jobicy.com/api/jobs?count=10&geo=usa&industry=engineering"
 );
 
 if (!response.ok) {
@@ -52,7 +52,7 @@ Get Marketing jobs available in Europe with Python:
 import requests
 
 response = requests.get(
-    "https://jobicy.com/api/v2/remote-jobs",
+    "https://jobicy.com/api/jobs",
     params={"count": 10, "geo": "europe", "industry": "marketing"},
     timeout=30,
 )
@@ -95,7 +95,7 @@ The public Jobs API returns matching remote listings published in the last 7 day
 ### Endpoint
 
 ```http
-GET https://jobicy.com/api/v2/remote-jobs
+GET https://jobicy.com/api/jobs
 ```
 
 Authentication is not required.
@@ -124,7 +124,7 @@ All filters are optional and can be combined.
 Example:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?count=20&geo=usa&industry=marketing&tag=seo
+https://jobicy.com/api/jobs?count=20&geo=usa&industry=marketing&tag=seo
 ```
 
 ### Cursor Pagination
@@ -138,13 +138,13 @@ Cursor pagination is the preferred way to page through the jobs feed. It is avai
 First page:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?count=100&geo=usa&industry=engineering
+https://jobicy.com/api/jobs?count=100&geo=usa&industry=engineering
 ```
 
 Next page:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?count=100&geo=usa&industry=engineering&cursor=NEXT_CURSOR
+https://jobicy.com/api/jobs?count=100&geo=usa&industry=engineering&cursor=NEXT_CURSOR
 ```
 
 Replace `NEXT_CURSOR` with the actual `nextCursor` value returned by the previous response. Use a query-string builder to URL-encode it. Treat cursors as opaque tokens; do not decode, edit, or construct them.
@@ -178,7 +178,7 @@ do {
   }
 
   const response = await fetch(
-    `https://jobicy.com/api/v2/remote-jobs?${params}`,
+    `https://jobicy.com/api/jobs?${params}`,
     { headers: { Accept: "application/json" } }
   );
   const data = await response.json();
@@ -204,7 +204,7 @@ params = {"count": 100, "geo": "europe", "industry": "marketing"}
 
 while True:
     response = requests.get(
-        "https://jobicy.com/api/v2/remote-jobs",
+        "https://jobicy.com/api/jobs",
         params=params,
         headers={"Accept": "application/json"},
         timeout=30,
@@ -230,11 +230,11 @@ while True:
 Use stored Jobicy IDs to check whether listings are still open without downloading descriptions again:
 
 ```http
-GET https://jobicy.com/api/v2/remote-jobs/status?ids=123456,123457,123458
+GET https://jobicy.com/api/jobs/status?ids=123456,123457,123458
 ```
 
 ```bash
-curl --fail-with-body --max-time 30 "https://jobicy.com/api/v2/remote-jobs/status?ids=123456,123457,123458"
+curl --fail-with-body --max-time 30 "https://jobicy.com/api/jobs/status?ids=123456,123457,123458"
 ```
 
 Illustrative response; these IDs are placeholders:
@@ -272,7 +272,7 @@ JavaScript:
 
 ```javascript
 const ids = [123456, 123457, 123458];
-const url = new URL("https://jobicy.com/api/v2/remote-jobs/status");
+const url = new URL("https://jobicy.com/api/jobs/status");
 url.searchParams.set("ids", ids.join(","));
 const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
 if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -284,7 +284,7 @@ Python:
 
 ```python
 response = requests.get(
-    "https://jobicy.com/api/v2/remote-jobs/status",
+    "https://jobicy.com/api/jobs/status",
     params={"ids": "123456,123457,123458"},
     timeout=30,
 )
@@ -299,8 +299,8 @@ Runnable Node.js, Python, PHP, and cURL examples are in [`examples/status.*`](./
 Retrieve the current filter values before storing location or category slugs in a production integration:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?get=locations
-https://jobicy.com/api/v2/remote-jobs?get=industries
+https://jobicy.com/api/jobs?get=locations
+https://jobicy.com/api/jobs?get=industries
 ```
 
 Use the returned `geoSlug` and `industrySlug` values instead of maintaining hardcoded taxonomy lists. Available locations and industries can change as Jobicy expands its coverage.
@@ -397,31 +397,31 @@ Optional fields can be absent or empty when an employer has not supplied the cor
 Latest 20 jobs mentioning Python:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?count=20&tag=python
+https://jobicy.com/api/jobs?count=20&tag=python
 ```
 
 Latest 15 jobs available in Canada:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?count=15&geo=canada
+https://jobicy.com/api/jobs?count=15&geo=canada
 ```
 
 Latest 30 Content & Editorial jobs available in the USA:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?count=30&geo=usa&industry=copywriting
+https://jobicy.com/api/jobs?count=30&geo=usa&industry=copywriting
 ```
 
 Latest 10 Customer Support & Success jobs:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?count=10&industry=supporting
+https://jobicy.com/api/jobs?count=10&industry=supporting
 ```
 
 Latest 10 jobs explicitly available anywhere:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?count=10&geo=anywhere
+https://jobicy.com/api/jobs?count=10&geo=anywhere
 ```
 
 ### Production Recommendations
@@ -609,8 +609,8 @@ The preferred RSS parameters match the REST API. Legacy parameter names remain s
 Retrieve current category and location slugs from:
 
 ```text
-https://jobicy.com/api/v2/remote-jobs?get=industries
-https://jobicy.com/api/v2/remote-jobs?get=locations
+https://jobicy.com/api/jobs?get=industries
+https://jobicy.com/api/jobs?get=locations
 ```
 
 Example using the preferred parameters:

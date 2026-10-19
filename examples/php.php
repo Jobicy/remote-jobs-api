@@ -2,7 +2,7 @@
 
 require __DIR__ . '/http.php';
 try {
-    $data = jobicy_request('https://jobicy.com/api/v2/remote-jobs?count=10');
+    $data = jobicy_request('https://jobicy.com/api/jobs?count=10');
     echo 'Found ' . count($data['jobs']) . " jobs\n";
     print_r($data['jobs']);
     echo 'Next cursor: ' . ($data['nextCursor'] ?? 'none') . "\n";

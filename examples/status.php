@@ -7,7 +7,7 @@ try {
     foreach ($ids as $id) {
         if (!preg_match('/^[1-9][0-9]{0,15}$/D', $id) || strlen($id) === 16 && strcmp($id, '9007199254740991') > 0) throw new InvalidArgumentException('Invalid job ID');
     }
-    $data = jobicy_request('https://jobicy.com/api/v2/remote-jobs/status?' . http_build_query(['ids' => implode(',', $ids)]));
+    $data = jobicy_request('https://jobicy.com/api/jobs/status?' . http_build_query(['ids' => implode(',', $ids)]));
     if (($data['success'] ?? false) !== true) throw new RuntimeException('Invalid status response');
     foreach ($data['jobs'] as $item) {
         if (!in_array($item['status'] ?? null, ['active', 'closed', 'unknown'], true)) throw new RuntimeException('Invalid job status');

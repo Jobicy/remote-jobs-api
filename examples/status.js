@@ -4,7 +4,7 @@ async function main() {
   for (const value of ids) {
     if (!/^[1-9][0-9]*$/.test(value.trim()) || !Number.isSafeInteger(Number(value))) throw new Error("Invalid job ID");
   }
-  const url = new URL("https://jobicy.com/api/v2/remote-jobs/status");
+  const url = new URL("https://jobicy.com/api/jobs/status");
   url.searchParams.set("ids", ids.map((id) => id.trim()).join(","));
   const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);

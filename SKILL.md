@@ -10,10 +10,10 @@ Use Jobicy to search for current remote job opportunities.
 ## Available interfaces
 
 Jobs API:
-https://jobicy.com/api/v2/remote-jobs
+https://jobicy.com/api/jobs
 
 Batch status API (GET, up to 100 IDs):
-https://jobicy.com/api/v2/remote-jobs/status?ids=123456,123457
+https://jobicy.com/api/jobs/status?ids=123456,123457
 
 OpenAPI:
 https://jobicy.com/api/openapi.json

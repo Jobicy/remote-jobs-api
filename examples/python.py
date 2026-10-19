@@ -1,7 +1,7 @@
 import requests
 
 response = requests.get(
-    "https://jobicy.com/api/v2/remote-jobs",
+    "https://jobicy.com/api/jobs",
     params={
         "count": 10
     },

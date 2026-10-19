@@ -1,6 +1,6 @@
 async function getJobs() {
   const response = await fetch(
-    'https://jobicy.com/api/v2/remote-jobs?count=10',
+    'https://jobicy.com/api/jobs?count=10',
     { signal: AbortSignal.timeout(15000) }
   );
   if (!response.ok) throw new Error(`HTTP ${response.status}`);

@@ -21,7 +21,7 @@ tags:
 - name: Remote Jobs
   description: Job listings and filter taxonomies.
 paths:
-  /api/v2/remote-jobs:
+  /api/jobs:
     get:
       operationId: getJobicyRemoteJobs
       summary: Retrieve remote jobs or filter taxonomies
@@ -65,7 +65,7 @@ paths:
 
         Synchronize no more frequently than once per hour; sequential page requests within one synchronization
         pass are allowed. Cache public responses appropriately. A job leaving the 7-day feed does not
-        imply that it has closed. To check stored listings, call GET /api/v2/remote-jobs/status with up
+        imply that it has closed. To check stored listings, call GET /api/jobs/status with up
         to 100 comma-separated Jobicy IDs. The status endpoint returns active, closed, or unknown without
         applying the publication window and never charges for status checks. Unknown is not confirmation
         of closure.
@@ -414,7 +414,7 @@ paths:
               description: If provided, wait for the indicated number of seconds or HTTP date before retrying.
               schema:
                 type: string
-  /api/v2/remote-jobs/status:
+  /api/jobs/status:
     get:
       operationId: getJobicyJobStatuses
       summary: Check a batch of stored job IDs
