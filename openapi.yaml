@@ -1,12 +1,9 @@
 openapi: 3.1.0
 info:
   title: Jobicy Remote Jobs API
-  version: 2.2.18
-  description: Public and Commercial Jobs API for current remote listings, with cursor pagination over
-    a 7-day publication window. Includes location and category taxonomy lookups. All examples contain
-    illustrative job data. This specification covers the Jobs API; the Salary API, MCP server, RSS feed,
-    and widget are separate interfaces. Batch status lookup checks stored job IDs independently of the
-    seven-day feed.
+  version: 2.4.1
+  description: 'Public and Commercial Jobs API: seven-day feed with cursor pagination, level/type/employer filters,
+    configurable ordering, single-job lookup independent of feed age, taxonomy discovery and free batch status checks.'
   contact:
     name: Jobicy
     url: https://jobicy.com
@@ -25,57 +22,43 @@ paths:
     get:
       operationId: getJobicyRemoteJobs
       summary: Retrieve remote jobs or filter taxonomies
-      description: 'Retrieve matching remote job listings published within the last 7 days. The same endpoint
-        serves public and Commercial Jobs API requests, plus location and category taxonomies.
+      description: 'Retrieve a seven-day remote jobs feed with a three-hour publication delay, taxonomy dictionaries,
+        or one active vacancy by jobId.
 
 
-        Public access requires no API key. Public job URLs point to Jobicy; preserve attribution and the
-        returned source URL. For Commercial access, obtain an API key at https://jobicy.com/api-dashboard
-        and send Authorization: Bearer API_KEY on every request. Commercial access returns original application
-        URLs when available. Each direct-link job costs USD 0.01 once per API key; repeat retrievals for
-        the same key and jobs without a direct application URL are free. Commercial GET requests can debit
-        the API wallet.
+        Public requests need no key and return Jobicy source URLs. Send Authorization: Bearer API_KEY for Commercial
+        Jobs access: original application URL when available, USD 0.010 once per job per API key. Feed and single-job
+        lookups share the purchase ledger. Repeats and listings without a direct URL cost zero. Batch status checks
+        cost zero.
 
 
-        Cursor pagination:
-
-        1. Start without cursor, using count and any geo, industry, and tag filters.
-
-        2. Pass each response''s nextCursor back as cursor, unchanged and URL-encoded.
-
-        3. Keep geo, industry, and tag unchanged between pages. The count can change within 1-200.
-
-        4. Stop when nextCursor is null and hasMore is false. Deduplicate stored jobs by id.
+        Feed filters: geo, industry, tag, level, type and employer. Comma-separated alternatives within a filter
+        use OR; different filters use AND. Discover canonical level/type slugs through get=levels/get=types and
+        employer slugs through companySlug. Level is restricted to director, entry-level, junior, midweight, senior.
+        Type is restricted to contract, full-time, internship, part-time. Unsupported level/type values return 400;
+        a well-formed unknown employer slug yields an empty feed. Level/type filters use exact slugs without expanding
+        taxonomy descendants. Empty optional filters and unknown query parameters are ignored; non-string recognized
+        parameters return 400.
 
 
-        Ordering is publication time in UTC descending, then job ID descending. The upper publication
-        boundary is fixed at the start of a traversal; the lower boundary is checked on each request,
-        so listings older than 7 days can drop out during pagination. There is no separate total-record
-        cap within this window. Cursors expire 24 hours after the first request; subsequent pages do not
-        renew them. An invalid or expired cursor, or changed filters, returns HTTP 400. Start a fresh
-        traversal without cursor to discover new jobs.
+        Orders: newest (default), match (requires tag), title-az, title-za. Match scores each positive search term
+        once per matching field: title 4, excerpt 2, description 1. Title order compares the first 160 lower-case
+        characters in binary order. Equal keys use descending ID. Pass each nextCursor unchanged alongside identical
+        effective filters and order; count can change. Both publication boundaries are fixed for the traversal.
+        Cursors expire 24 hours after the first request. Editing jobs can move them in title/match ordering; de-duplicate
+        by ID. Invalid/expired/altered cursors or changed filters/order return 400.
 
 
-        For taxonomy values, use get=locations or get=industries. Taxonomy queries return a different
-        response shape and do not support cursor. Use returned geoSlug and industrySlug values for job
-        filters rather than guessing slugs. Deprecated industry aliases are accepted: dev -> engineering,
-        e-commerce -> management, video-audio-production -> design-multimedia, translation-localization
-        -> copywriting, smm -> marketing.
+        Single lookup: use only jobId, optionally with Bearer authentication. It bypasses the seven-day window and
+        publication delay, returns the normal JobsResponse with exactly one item, no next page, and normal commercial
+        billing. Closed/filled/expired jobs return 410; unknown, draft, hidden and password-protected jobs return
+        404. These are GET requests. Do not combine jobId with count, get, cursor or feed filters.
 
 
-        Synchronize no more frequently than once per hour; sequential page requests within one synchronization
-        pass are allowed. Cache public responses appropriately. A job leaving the 7-day feed does not
-        imply that it has closed. To check stored listings, call GET /api/jobs/status with up
-        to 100 comma-separated Jobicy IDs. The status endpoint returns active, closed, or unknown without
-        applying the publication window and never charges for status checks. Unknown is not confirmation
-        of closure.
-
-
-        Only the documented query parameters below are part of this public contract. Unknown parameters
-        and array-form query values are rejected. Salary fields and company images may be unavailable;
-        handle them without assuming a complete employer profile.
-
-        '
+        expiryDate is a scheduled UTC ISO 8601 timestamp or null, using the WordPress site timezone and end-of-day
+        policy. A job may close earlier. A job disappearing from the feed is not proof of closure: use the free
+        batch status endpoint. Cache according to response headers and retry 429 according to Retry-After when present.
+        Legacy /api/v2/remote-jobs supports the same query interface.'
       tags:
       - Remote Jobs
       security:
@@ -85,35 +68,31 @@ paths:
       - name: count
         in: query
         required: false
-        description: Maximum jobs per page. Default 200; use 100 for smaller responses. The implementation
-          clamps integer values to 1-200 rather than rejecting out-of-range integers. A non-integer value
-          returns HTTP 400. Ignored for taxonomy queries.
+        description: Maximum jobs per response; defaults to 100. Integer values are clamped to 1–100. Cannot be
+          combined with jobId.
         schema:
           type: integer
           minimum: 1
-          maximum: 200
-          default: 200
+          maximum: 100
+          default: 100
         examples:
-          smallerPage:
+          small:
+            value: 20
+          maximum:
             value: 100
-          maximumPage:
-            value: 200
       - name: cursor
         in: query
         required: false
-        description: Opaque nextCursor returned by the previous jobs response. Omit for the first page.
-          URL-encode and pass unchanged alongside the same geo, industry, and tag filters. Valid for 24
-          hours from the start of traversal; not accepted with get=locations or get=industries. A cursor
-          is not an API key.
+        description: Opaque nextCursor. Keep all filters and order unchanged; valid for 24 hours. Cannot be combined
+          with get or jobId.
         schema:
           type: string
           maxLength: 2048
       - name: geo
         in: query
         required: false
-        description: One geographic eligibility slug, such as usa, europe, apac, or anywhere. Discover
-          values using get=locations. This parameter does not accept ISO country codes or a list of countries.
-          Ignored for taxonomy queries.
+        description: One or more comma-separated location slugs from get=locations. Includes matching regions and
+          unrestricted listings; india retains its APAC compatibility mapping.
         schema:
           type: string
         examples:
@@ -126,8 +105,8 @@ paths:
       - name: industry
         in: query
         required: false
-        description: One job category slug. Discover values using get=industries. Legacy aliases are accepted
-          and reported through replacement headers. Ignored for taxonomy queries.
+        description: One or more comma-separated category slugs from get=industries. Matching alternatives use OR;
+          legacy aliases are normalized.
         schema:
           type: string
         examples:
@@ -138,14 +117,12 @@ paths:
       - name: tag
         in: query
         required: false
-        description: Keyword search across available job content. Accepted length is 3-50 bytes after
-          trimming and stripping HTML, as enforced by PHP strlen; for ASCII queries this is 3-50 characters.
-          This is a text query, not a structured skill identifier. Ignored for taxonomy queries.
+        description: Keyword search, 2–70 characters after normalization. Comma-separated alternatives use OR; each
+          alternative needs at least 2 characters. Words use AND and quoted phrases are supported.
         schema:
           type: string
-          minLength: 1
-          x-minLengthBytes: 3
-          x-maxLengthBytes: 50
+          minLength: 2
+          maxLength: 70
         examples:
           python:
             value: python
@@ -154,27 +131,92 @@ paths:
       - name: get
         in: query
         required: false
-        description: Return a taxonomy instead of jobs. Omit for the jobs feed. Taxonomy responses contain
-          locations or industries plus appliedFilters, without jobs metadata. Do not combine with cursor.
-          Other feed filters are ignored in taxonomy mode.
+        description: Retrieve a taxonomy dictionary instead of jobs. Cannot be combined with cursor or jobId. Other
+          feed filters do not narrow dictionaries.
         schema:
           type: string
           enum:
           - locations
           - industries
+          - levels
+          - types
         examples:
           locations:
             value: locations
           industries:
             value: industries
+      - name: level
+        in: query
+        required: false
+        description: Up to 10 comma-separated exact slugs. Unsupported values return HTTP 400. No implicit descendant
+          matching.
+        schema:
+          type: array
+          maxItems: 10
+          minItems: 1
+          items:
+            type: string
+            enum:
+            - director
+            - entry-level
+            - junior
+            - midweight
+            - senior
+        style: form
+        explode: false
+      - name: type
+        in: query
+        required: false
+        description: Up to 10 comma-separated exact slugs. Unsupported values return HTTP 400. No implicit descendant
+          matching.
+        schema:
+          type: array
+          maxItems: 10
+          minItems: 1
+          items:
+            type: string
+            enum:
+            - contract
+            - full-time
+            - internship
+            - part-time
+        style: form
+        explode: false
+      - name: employer
+        in: query
+        required: false
+        description: Up to 10 canonical companySlug values, separated by commas. Use returned slugs rather than
+          company display names.
+        schema:
+          type: string
+          maxLength: 2000
+      - name: order
+        in: query
+        required: false
+        description: Feed ordering. match requires tag; salary ordering is not supported.
+        schema:
+          type: string
+          enum:
+          - newest
+          - match
+          - title-az
+          - title-za
+          default: newest
+      - name: jobId
+        in: query
+        required: false
+        description: One positive Jobicy ID. Return the full active job independently of feed age. Cannot be combined
+          with feed filters, count, get or cursor.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
       responses:
         '200':
-          description: Successful jobs feed, location taxonomy, or category taxonomy response. The shape
-            depends on the get parameter. An empty jobs array is a successful response.
+          description: A jobs feed, one full job (jobId), or taxonomy dictionary (get).
           headers:
             Cache-Control:
-              description: Public responses may be cached for 3600 seconds. Authorized responses are private
-                and must not be stored.
+              description: Respect the actual public cache lifetime; authorized responses are private and no-store.
               schema:
                 type: string
             X-Jobicy-API-Cache:
@@ -200,16 +242,17 @@ paths:
                 - $ref: '#/components/schemas/JobsResponse'
                 - $ref: '#/components/schemas/LocationsResponse'
                 - $ref: '#/components/schemas/IndustriesResponse'
+                - $ref: '#/components/schemas/LevelsResponse'
+                - $ref: '#/components/schemas/TypesResponse'
               examples:
                 publicFinalPage:
                   summary: 'Public jobs feed: final page'
-                  description: Illustrative job data. Request without get, using count=100, geo=usa, and
-                    industry=engineering. nextCursor=null ends pagination.
+                  description: Illustrative job data. Request without get, using count=100, geo=usa, and industry=engineering.
+                    nextCursor=null ends pagination.
                   value:
-                    apiVersion: 2.2.18
+                    apiVersion: 2.4.1
                     documentationUrl: https://jobi.cy/apidocs
-                    friendlyNotice: Thanks for using Jobicy API! Please credit Jobicy and link to the
-                      source.
+                    friendlyNotice: Thanks for using Jobicy API! Please credit Jobicy and link to the source.
                     jobCount: 1
                     lastUpdate: '2026-09-30T12:00:00+00:00'
                     nextCursor: null
@@ -232,22 +275,24 @@ paths:
                       jobGeo: USA
                       jobLevel: Senior
                       jobExcerpt: Build remote collaboration tools with a distributed engineering team.
-                      jobDescription: <p>Build remote collaboration tools with a distributed engineering
-                        team.</p>
+                      jobDescription: <p>Build remote collaboration tools with a distributed engineering team.</p>
                       pubDate: '2026-09-30T12:00:00+00:00'
                       salaryMin: 90000
                       salaryMax: 125000
                       salaryCurrency: USD
                       salaryPeriod: yearly
+                      companySlug: example-company
+                      expiryDate: null
+                      jobLevelSlugs: []
+                      jobTypeSlugs: []
                     statusCode: 200
                     success: true
                 emptyJobs:
                   summary: No matching jobs
                   value:
-                    apiVersion: 2.2.18
+                    apiVersion: 2.4.1
                     documentationUrl: https://jobi.cy/apidocs
-                    friendlyNotice: Thanks for using Jobicy API! Please credit Jobicy and link to the
-                      source.
+                    friendlyNotice: Thanks for using Jobicy API! Please credit Jobicy and link to the source.
                     jobCount: 0
                     lastUpdate: ''
                     nextCursor: null
@@ -264,10 +309,10 @@ paths:
                   summary: 'Commercial jobs feed: one newly charged direct-link job'
                   description: Send a valid Bearer API key. Illustrative job and application URLs.
                   value:
-                    apiVersion: 2.2.18
+                    apiVersion: 2.4.1
                     documentationUrl: https://jobi.cy/apidocs
-                    friendlyNotice: 'Commercial Jobs API: the url field contains the original application
-                      URL when it is available. No attribution is required.'
+                    friendlyNotice: 'Commercial Jobs API: the url field contains the original application URL when
+                      it is available. No attribution is required.'
                     jobCount: 1
                     lastUpdate: '2026-09-30T12:00:00+00:00'
                     nextCursor: null
@@ -290,14 +335,17 @@ paths:
                       jobGeo: USA
                       jobLevel: Senior
                       jobExcerpt: Build remote collaboration tools with a distributed engineering team.
-                      jobDescription: <p>Build remote collaboration tools with a distributed engineering
-                        team.</p>
+                      jobDescription: <p>Build remote collaboration tools with a distributed engineering team.</p>
                       pubDate: '2026-09-30T12:00:00+00:00'
                       salaryMin: 90000
                       salaryMax: 125000
                       salaryCurrency: USD
                       salaryPeriod: yearly
                       job_request_cost: 0.01
+                      companySlug: example-company
+                      expiryDate: null
+                      jobLevelSlugs: []
+                      jobTypeSlugs: []
                     statusCode: 200
                     success: true
                     total_request_cost: 0.01
@@ -325,9 +373,8 @@ paths:
                     appliedFilters:
                       get: industries
         '400':
-          description: Invalid query parameters, an unsupported filter, or an invalid, altered, expired,
-            or filter-mismatched cursor. The cursor is not accepted with taxonomy queries. Restart without
-            cursor after a cursor error.
+          description: Invalid query parameters, an unsupported filter, or an invalid, altered, expired, or filter-mismatched
+            cursor. The cursor is not accepted with taxonomy queries. Restart without cursor after a cursor error.
           content:
             application/json:
               schema:
@@ -354,8 +401,8 @@ paths:
                     success: false
                     error: The 'get' parameter must be either 'locations' or 'industries'.
         '401':
-          description: Malformed Bearer authorization, or an invalid, revoked, or expired Commercial API
-            key. Public requests do not require an Authorization header.
+          description: Malformed Bearer authorization, or an invalid, revoked, or expired Commercial API key. Public
+            requests do not require an Authorization header.
           content:
             application/json:
               schema:
@@ -366,8 +413,8 @@ paths:
                     success: false
                     error: Invalid, revoked, or expired API key.
         '402':
-          description: Insufficient API wallet balance for all newly chargeable jobs on this page. Add
-            funds or request fewer jobs.
+          description: Insufficient API wallet balance for all newly chargeable jobs on this page. Add funds or
+            request fewer jobs.
           content:
             application/json:
               schema:
@@ -378,8 +425,8 @@ paths:
                     success: false
                     error: Insufficient API wallet balance for all new jobs in this response.
         '403':
-          description: Commercial API account is banned, or the current client IP address is not allowed
-            by the account's IP restrictions.
+          description: Commercial API account is banned, or the current client IP address is not allowed by the
+            account's IP restrictions.
           content:
             application/json:
               schema:
@@ -394,8 +441,8 @@ paths:
                     success: false
                     error: This API key is not permitted from the current IP address.
         '500':
-          description: An internal failure occurred while retrieving taxonomy data or completing a Commercial
-            API transaction.
+          description: An internal failure occurred while retrieving taxonomy data or completing a Commercial API
+            transaction.
           content:
             application/json:
               schema:
@@ -406,30 +453,53 @@ paths:
                     success: false
                     error: Could not complete the commercial API transaction.
         '429':
-          description: Too many requests. Rate limiting can be enforced by infrastructure outside the
-            PHP endpoint, so the response body and headers can vary. Respect Retry-After when present,
-            otherwise use exponential backoff. Do not start a new cursor traversal for each retry.
+          description: Too many requests. Rate limiting can be enforced by infrastructure outside the PHP endpoint,
+            so the response body and headers can vary. Respect Retry-After when present, otherwise use exponential
+            backoff. Do not start a new cursor traversal for each retry.
           headers:
             Retry-After:
               description: If provided, wait for the indicated number of seconds or HTTP date before retrying.
               schema:
                 type: string
+        '404':
+          description: 'Single-job lookup: job unknown or not publicly available.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: 'Single-job lookup: job closed, filled or expired.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '405':
+          description: Use GET for jobId and status checks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The local snapshot or data service is temporarily unavailable; retry later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/jobs/status:
     get:
       operationId: getJobicyJobStatuses
       summary: Check a batch of stored job IDs
       tags:
       - Remote Jobs
-      description: Check 1-100 Jobicy job IDs, including jobs older than seven days. No cursor or feed
-        filters are accepted. Duplicate IDs produce one result in first-occurrence order; the limit counts
-        supplied values before duplicate removal. IDs must be positive integers no greater than 9007199254740991.
-        Unknown means the public status cannot be confirmed, not that the vacancy definitely closed. Status
-        checks return no descriptions or ATS links. Public access needs no API key. A supplied Bearer
-        key is validated with the same account, expiry, and IP rules as the feed, but no job credits or
-        wallet balance are consumed. Start routine status synchronization hourly or less frequently; sequential
-        batches in a pass are allowed. Public responses may be cached for 60 seconds; authorized responses
-        are private and not stored. This is the Jobicy listing state, not a live probe of the employer
-        ATS.
+      description: Check 1-100 Jobicy job IDs, including jobs older than seven days. No cursor or feed filters are
+        accepted. Duplicate IDs produce one result in first-occurrence order; the limit counts supplied values before
+        duplicate removal. IDs must be positive integers no greater than 9007199254740991. Unknown means the public
+        status cannot be confirmed, not that the vacancy definitely closed. Status checks return no descriptions
+        or ATS links. Public access needs no API key. A supplied Bearer key is validated with the same account,
+        expiry, and IP rules as the feed, but no job credits or wallet balance are consumed. Start routine status
+        synchronization hourly or less frequently; sequential batches in a pass are allowed. Public responses may
+        be cached for 60 seconds; authorized responses are private and not stored. This is the Jobicy listing state,
+        not a live probe of the employer ATS.
       security:
       - {}
       - CommercialApiKey: []
@@ -440,8 +510,8 @@ paths:
         style: form
         explode: false
         description: Comma-separated positive Jobicy job IDs. Do not send ids[] or feed parameters. Surrounding
-          whitespace is ignored; empty values, signs, leading zeros, decimal numbers, and exponent notation
-          are rejected.
+          whitespace is ignored; empty values, signs, leading zeros, decimal numbers, and exponent notation are
+          rejected.
         schema:
           type: array
           minItems: 1
@@ -456,8 +526,8 @@ paths:
         - 123458
       responses:
         '200':
-          description: One status per unique requested ID. Missing or non-public IDs are returned as unknown
-            in a successful HTTP 200 response.
+          description: One status per unique requested ID. Missing or non-public IDs are returned as unknown in
+            a successful HTTP 200 response.
           headers:
             Cache-Control:
               description: 'Public: max-age=60. Authorized: private, no-store.'
@@ -475,7 +545,7 @@ paths:
                 mixedStatuses:
                   summary: Illustrative active, closed, and unknown results
                   value:
-                    apiVersion: 2.2.18
+                    apiVersion: 2.4.1
                     checkedAt: '2026-10-01T11:00:00+00:00'
                     count: 3
                     jobs:
@@ -490,7 +560,7 @@ paths:
                 authorizedFreeCheck:
                   summary: Authorized status check with no charge
                   value:
-                    apiVersion: 2.2.18
+                    apiVersion: 2.4.1
                     checkedAt: '2026-10-01T11:00:00+00:00'
                     count: 3
                     jobs:
@@ -504,9 +574,8 @@ paths:
                     success: true
                     total_request_cost: 0
         '400':
-          description: Missing/empty ids, invalid positive integers, array-form input, more than 100 supplied
-            values (before deduplication), or unsupported query parameters. No partial result is returned
-            for invalid input.
+          description: Missing/empty ids, invalid positive integers, array-form input, more than 100 supplied values
+            (before deduplication), or unsupported query parameters. No partial result is returned for invalid input.
           content:
             application/json:
               schema:
@@ -535,9 +604,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '429':
-          description: Too many requests. Rate limiting can be enforced by infrastructure outside the
-            PHP endpoint, so the response body and headers can vary. Respect Retry-After when present,
-            otherwise use exponential backoff. Do not start a new cursor traversal for each retry.
+          description: Too many requests. Rate limiting can be enforced by infrastructure outside the PHP endpoint,
+            so the response body and headers can vary. Respect Retry-After when present, otherwise use exponential
+            backoff. Do not start a new cursor traversal for each retry.
           headers:
             Retry-After:
               description: If provided, wait for the indicated number of seconds or HTTP date before retrying.
@@ -554,9 +623,9 @@ components:
     CommercialApiKey:
       type: http
       scheme: bearer
-      description: 'Optional Commercial Jobs API key issued by the Jobicy API Dashboard. Send Authorization:
-        Bearer API_KEY on every page. Public requests require no authorization. This is an opaque API
-        key, not a JWT. Supplying a key can debit the API wallet for new direct-link jobs.'
+      description: 'Optional Commercial Jobs API key issued by the Jobicy API Dashboard. Send Authorization: Bearer
+        API_KEY on every page. Public requests require no authorization. This is an opaque API key, not a JWT. Supplying
+        a key can debit the API wallet for new direct-link jobs.'
   schemas:
     Job:
       type: object
@@ -567,8 +636,8 @@ components:
           minimum: 1
         url:
           type: string
-          description: Public requests return the canonical Jobicy listing URL. Commercial requests return
-            the original application URL when available; otherwise the Jobicy listing URL.
+          description: Public requests return the canonical Jobicy listing URL. Commercial requests return the original
+            application URL when available; otherwise the Jobicy listing URL.
           format: uri
         jobSlug:
           type: string
@@ -593,25 +662,25 @@ components:
             type: string
         jobType:
           type: array
-          description: Employment type display values, such as Full-Time, Part-Time, Contract, or Internship.
-            The available set can change.
+          description: Employment type display values, such as Full-Time, Part-Time, Contract, or Internship. The
+            available set can change.
           items:
             type: string
         jobGeo:
           type: string
-          description: Human-readable geographic eligibility; multiple regions may be comma-separated.
-            Anywhere is returned when no region is specified. This is not an ISO country-code array.
+          description: Human-readable geographic eligibility; multiple regions may be comma-separated. Anywhere
+            is returned when no region is specified. This is not an ISO country-code array.
         jobLevel:
           type: string
-          description: Experience or seniority display value. Multiple levels may be comma-separated.
-            Any is returned when no level is specified.
+          description: Supported experience-level display names, comma-separated. Any when none of the supported
+            levels are assigned; unsupported legacy levels are omitted without hiding the job.
         jobExcerpt:
           type: string
           description: Supplied listing summary, or a fallback excerpt of up to 55 words.
         jobDescription:
           type: string
-          description: Full job description as HTML. Sanitize before rendering in your application; it
-            can contain a link to the Jobicy company page.
+          description: Full job description as HTML. Sanitize before rendering in your application; it can contain
+            a link to the Jobicy company page.
         pubDate:
           type: string
           description: Original publication date and time in UTC, formatted as ISO 8601.
@@ -627,14 +696,43 @@ components:
           description: Salary currency, normally an ISO 4217 code such as USD or EUR. Omitted when unavailable.
         salaryPeriod:
           type: string
-          description: Salary interval, such as hourly, monthly, or yearly. Omitted when unavailable.
-            Do not compare different periods or currencies without normalization.
+          description: Salary interval, such as hourly, monthly, or yearly. Omitted when unavailable. Do not compare
+            different periods or currencies without normalization.
         job_request_cost:
           type: number
-          description: 'Commercial responses only: USD charged for this listing in this response. Normally
-            0.01 for a newly charged direct-link job, or 0 for a repeat or a listing without a direct
-            application URL.'
+          description: 'Commercial responses only: USD charged for this listing in this response. Normally 0.01
+            for a newly charged direct-link job, or 0 for a repeat or a listing without a direct application URL.'
           minimum: 0
+        companySlug:
+          type:
+          - string
+          - 'null'
+          description: Canonical company profile slug for employer filtering; null when no company is linked.
+        expiryDate:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Scheduled expiry in UTC, or null when absent/invalid. Jobs can close earlier.
+        jobLevelSlugs:
+          type: array
+          items:
+            type: string
+            enum:
+            - director
+            - entry-level
+            - junior
+            - midweight
+            - senior
+        jobTypeSlugs:
+          type: array
+          items:
+            type: string
+            enum:
+            - contract
+            - full-time
+            - internship
+            - part-time
       required:
       - id
       - url
@@ -649,8 +747,12 @@ components:
       - jobExcerpt
       - jobDescription
       - pubDate
-      description: A remote job listing. Optional salary fields are omitted when unavailable. Commercial
-        responses add job_request_cost.
+      - companySlug
+      - expiryDate
+      - jobLevelSlugs
+      - jobTypeSlugs
+      description: A remote job listing. Optional salary fields are omitted when unavailable. Commercial responses
+        add job_request_cost.
     JobsAppliedFilters:
       type: object
       properties:
@@ -658,7 +760,7 @@ components:
           type: integer
           description: Effective page size after clamping to the supported range.
           minimum: 1
-          maximum: 200
+          maximum: 100
         geo:
           type: string
           description: Applied geographic eligibility slug.
@@ -671,6 +773,16 @@ components:
         cursor:
           type: string
           description: Incoming continuation token, included only when supplied.
+        level:
+          type: string
+        type:
+          type: string
+        employer:
+          type: string
+        order:
+          type: string
+        jobId:
+          type: string
       required:
       - count
     JobsResponse:
@@ -680,7 +792,7 @@ components:
           type: string
           description: Jobicy API implementation version.
           examples:
-          - 2.2.18
+          - 2.4.1
         documentationUrl:
           type: string
           description: Link to the API documentation.
@@ -692,10 +804,10 @@ components:
           type: integer
           description: Number of jobs returned on this page, not the total across all pages.
           minimum: 0
-          maximum: 200
+          maximum: 100
         lastUpdate:
-          description: Publication date of the newest job on this page, or an empty string when no jobs
-            match. This is not a modification timestamp or synchronization watermark.
+          description: Publication date of the first job on this page in the selected order; empty for no results.
+            Not a modification watermark.
           anyOf:
           - type: string
             format: date-time
@@ -705,9 +817,10 @@ components:
           type:
           - string
           - 'null'
-          description: Opaque signed continuation token. Pass it unchanged and URL-encoded as cursor on
-            the next request. Null means the traversal is complete. Do not decode, construct, or modify
-            tokens.
+          description: Opaque signed continuation token. Pass it unchanged and URL-encoded as cursor on the next
+            request. Null means the traversal is complete. Do not decode, construct, or modify tokens. New cursors
+            use a compact signed Base64URL representation. Previously issued cursors remain accepted within their
+            original 24-hour lifetime. Treat every cursor as an opaque token; do not depend on its length or encoding.
         hasMore:
           type: boolean
           description: Whether another matching record was available when the page was generated.
@@ -718,7 +831,7 @@ components:
           description: Listings on this page; an empty array is a successful result.
           items:
             $ref: '#/components/schemas/Job'
-          maxItems: 200
+          maxItems: 100
         statusCode:
           type: integer
           description: HTTP status code for a successful jobs response.
@@ -729,8 +842,8 @@ components:
           const: true
         total_request_cost:
           type: number
-          description: 'Commercial responses only: total USD charged for this page. The cursor itself
-            does not create an additional charge.'
+          description: 'Commercial responses only: total USD charged for this page. The cursor itself does not create
+            an additional charge.'
           minimum: 0
         message:
           type: string
@@ -829,8 +942,7 @@ components:
           const: false
         error:
           type: string
-          description: Human-readable error message. Use the HTTP status for error handling; message text
-            may change.
+          description: Human-readable error message. Use the HTTP status for error handling; message text may change.
       required:
       - success
       - error
@@ -852,9 +964,9 @@ components:
           - active
           - closed
           - unknown
-          description: 'active: public listing open for applications. closed: expired, filled, or past
-            its expiry date. unknown: missing/deleted ID, another post type, or unavailable to the public
-            API. Unknown is not confirmed closure.'
+          description: 'active: public listing open for applications. closed: expired, filled, or past its expiry
+            date. unknown: missing/deleted ID, another post type, or unavailable to the public API. Unknown is not
+            confirmed closure.'
     JobStatusesResponse:
       type: object
       required:
@@ -868,12 +980,11 @@ components:
         apiVersion:
           type: string
           examples:
-          - 2.2.18
+          - 2.4.1
         checkedAt:
           type: string
           format: date-time
-          description: UTC time when this batch was evaluated. Public caches may serve a result for up
-            to 60 seconds.
+          description: UTC time when this batch was evaluated. Public caches may serve a result for up to 60 seconds.
         count:
           type: integer
           minimum: 1
@@ -885,8 +996,8 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/JobStatus'
-          description: One result per unique ID, preserving first occurrence order. Contains no job details
-            or ATS URLs.
+          description: One result per unique ID, preserving first occurrence order. Contains no job details or ATS
+            URLs.
         statusCode:
           type: integer
           const: 200
@@ -896,5 +1007,65 @@ components:
         total_request_cost:
           type: number
           const: 0
-          description: Present only for authorized requests. Status checks are free and require no wallet
-            balance.
+          description: Present only for authorized requests. Status checks are free and require no wallet balance.
+    Level:
+      type: object
+      required:
+      - levelID
+      - levelName
+      - levelSlug
+      properties:
+        levelID:
+          type: integer
+        levelName:
+          type: string
+        levelSlug:
+          type: string
+          enum:
+          - director
+          - entry-level
+          - junior
+          - midweight
+          - senior
+    LevelsResponse:
+      type: object
+      required:
+      - levels
+      - appliedFilters
+      properties:
+        levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Level'
+        appliedFilters:
+          type: object
+    Type:
+      type: object
+      required:
+      - typeID
+      - typeName
+      - typeSlug
+      properties:
+        typeID:
+          type: integer
+        typeName:
+          type: string
+        typeSlug:
+          type: string
+          enum:
+          - contract
+          - full-time
+          - internship
+          - part-time
+    TypesResponse:
+      type: object
+      required:
+      - types
+      - appliedFilters
+      properties:
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/Type'
+        appliedFilters:
+          type: object

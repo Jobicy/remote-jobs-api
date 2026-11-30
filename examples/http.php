@@ -11,8 +11,11 @@ function jobicy_request($url) {
     foreach ($http_response_header ?? [] as $header) {
         if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $header, $matches)) $status = (int) $matches[1];
     }
-    if ($status !== 200) throw new RuntimeException('HTTP ' . $status);
+    if ($status !== 200) {
+        $error = json_decode($body, true);
+        throw new RuntimeException('HTTP ' . $status . ': ' . ($error['error'] ?? 'API request failed'), $status);
+    }
     $data = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
-    if (!is_array($data) || !isset($data['jobs']) || !is_array($data['jobs'])) throw new RuntimeException('Invalid API response');
+    if (!is_array($data) || ($data['success'] ?? false) !== true || !isset($data['jobs']) || !is_array($data['jobs'])) throw new RuntimeException('Invalid API response');
     return $data;
 }

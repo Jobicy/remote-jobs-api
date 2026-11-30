@@ -1,4 +1,4 @@
-![API](https://img.shields.io/badge/API-v2-blue)
+![API](https://img.shields.io/badge/API-2.4.1-blue)
 ![MCP](https://img.shields.io/badge/MCP-supported-green)
 ![RSS](https://img.shields.io/badge/RSS-available-orange)
 
@@ -6,60 +6,49 @@
 
 Add current remote jobs to applications, websites, AI agents, newsletters, research tools, internal dashboards, and automated workflows.
 
-- No API key or account required
-- Up to 200 jobs per page
-- Cursor pagination through listings published in the last 7 days
-- Batch status checks for up to 100 stored job IDs
-- REST API with structured JSON
-- MCP server for AI assistants, agents, and IDEs
-- Filtered RSS feeds
-- Embeddable widget and WordPress plugin
+- Public REST access without an API key or account
+- Up to 100 jobs per page, with cursor pagination through the seven-day feed
+- Filters for location, category, keywords, experience level, employment type, and employer
+- Newest, keyword-match, and title ordering
+- Full single-job lookup independent of the feed's publication window
+- Scheduled expiry dates and free batch status checks for up to 100 stored IDs
+- Optional Commercial access with original application URLs
+- MCP, RSS, an embeddable widget, and a WordPress plugin
 
-Full documentation and live API playground: [jobicy.com/jobs-rss-feed](https://jobicy.com/jobs-rss-feed)
+Full documentation and live API playground: [jobicy.com/jobs-rss-feed](https://jobicy.com/jobs-rss-feed).
 
 ## Working integration examples
 
-Looking for complete, ready-to-run examples built with the Jobicy API?
+Explore [Jobicy API Examples](https://github.com/Jobicy/jobicy-api-examples) for complete integrations including Node.js, Python, Next.js, Telegram, Discord, Slack, WordPress, n8n, Zapier, Make, and AI agents using MCP.
 
-Explore [Jobicy API Examples](https://github.com/Jobicy/jobicy-api-examples) for practical integrations including Node.js, Python, Next.js, Telegram, Discord, Slack, WordPress, n8n, Zapier, Make, and AI agents using MCP.
+This repository contains small runnable examples in [`examples/`](./examples/). Use Node.js 18+, Python 3 with `requests` (`python -m pip install requests`), PHP 8 with HTTPS streams enabled, or Bash with cURL. Ordinary examples use public access and never attach a commercial key automatically.
 
 ## Quick Start
 
-Get up to 200 remote jobs published in the last 7 days with cURL:
+Get up to 100 recent remote jobs:
 
 ```bash
-curl "https://jobicy.com/api/jobs?count=200"
+curl --fail-with-body --max-time 30 'https://jobicy.com/api/jobs?count=100'
 ```
 
-Get Software Engineering jobs available in the USA with JavaScript:
+Find senior, full-time Python roles:
 
-```javascript
-const response = await fetch(
-  "https://jobicy.com/api/jobs?count=10&geo=usa&industry=engineering"
-);
-
-if (!response.ok) {
-  throw new Error(`HTTP ${response.status}`);
-}
-
-const data = await response.json();
-console.log(data.jobs);
+```bash
+curl --fail-with-body --max-time 30 --get 'https://jobicy.com/api/jobs' \
+  --data-urlencode 'count=10' \
+  --data-urlencode 'level=senior' \
+  --data-urlencode 'type=full-time' \
+  --data-urlencode 'tag=python' \
+  --data-urlencode 'order=match'
 ```
 
-Get Marketing jobs available in Europe with Python:
+Run a feed example:
 
-```python
-import requests
-
-response = requests.get(
-    "https://jobicy.com/api/jobs",
-    params={"count": 10, "geo": "europe", "industry": "marketing"},
-    timeout=30,
-)
-response.raise_for_status()
-
-jobs = response.json()["jobs"]
-print(jobs)
+```bash
+node examples/javascript.js
+python examples/python.py
+php examples/php.php
+bash examples/curl.sh
 ```
 
 ## Contents
@@ -68,19 +57,16 @@ print(jobs)
   - [Endpoint](#endpoint)
   - [OpenAPI Specification](#openapi-specification)
   - [Query Parameters](#query-parameters)
+  - [Experience Levels and Employment Types](#experience-levels-and-employment-types)
+  - [Ordering](#ordering)
   - [Cursor Pagination](#cursor-pagination)
+  - [Single Job Lookup](#single-job-lookup)
   - [Batch Status Check](#batch-status-check)
   - [Taxonomies](#taxonomies)
   - [Response Fields](#response-fields)
-  - [API Examples](#api-examples)
-  - [Production Recommendations](#production-recommendations)
+  - [Commercial Access](#commercial-access)
+  - [Errors and Production Recommendations](#errors-and-production-recommendations)
 - [MCP Server for AI Agents](#mcp-server-for-ai-agents)
-  - [MCP Endpoints](#mcp-endpoints)
-  - [MCP Configuration](#mcp-configuration)
-  - [Available MCP Tools](#available-mcp-tools)
-  - [Recommended Agent Workflow](#recommended-agent-workflow)
-  - [Example Tool Calls](#example-tool-calls)
-  - [Example Prompt for an AI Agent](#example-prompt-for-an-ai-agent)
 - [RSS Feed](#rss-feed)
 - [Embeddable Widget](#embeddable-widget)
 - [WordPress Plugin](#wordpress-plugin)
@@ -90,7 +76,7 @@ print(jobs)
 
 ## Remote Jobs API
 
-The public Jobs API returns matching remote listings published in the last 7 days on [Jobicy](https://jobicy.com). Cursor pagination lets you retrieve more than one page within that window. It can be used for job discovery products, career tools, community websites, newsletters, research, internal applications, and prototypes.
+The feed returns matching remote listings published within a seven-day window, with a three-hour publication delay. Cursor pagination retrieves additional pages within that window. A vacancy leaving the feed can still be open: use single-job lookup or batch status checks for stored listings.
 
 ### Endpoint
 
@@ -98,151 +84,141 @@ The public Jobs API returns matching remote listings published in the last 7 day
 GET https://jobicy.com/api/jobs
 ```
 
-Authentication is not required.
+Public access needs no key. The legacy `/api/v2/remote-jobs` endpoint supports the same REST parameters and status lookup; use `/api/jobs` for new integrations.
 
 ### OpenAPI Specification
 
-The Jobs API is described by an OpenAPI 3.1 specification:
+The OpenAPI 3.1 contract describes public and Commercial requests, all filters and fixed enums, sorting, cursors, single-job lookup, batch status, taxonomies, response schemas, and errors:
 
-- [OpenAPI JSON](https://jobicy.com/api/openapi.json)
-- [OpenAPI YAML](https://jobicy.com/api/openapi.yaml)
+- [Hosted JSON](https://jobicy.com/api/openapi.json) and [hosted YAML](https://jobicy.com/api/openapi.yaml)
+- Repository copies: [`openapi.json`](./openapi.json) and [`openapi.yaml`](./openapi.yaml)
 
-Import either format into Postman, Swagger UI, or other OpenAPI-compatible tools. The specification covers the public and Commercial Jobs APIs, cursor pagination, batch status checks, location and category taxonomies, response schemas, and errors. Local copies are available as [`openapi.json`](./openapi.json) and [`openapi.yaml`](./openapi.yaml).
+Import either format into Postman, Swagger UI, or compatible client-generation tools. REST parameters documented here do not automatically imply equivalent MCP tools or RSS parameters.
 
 ### Query Parameters
 
-All filters are optional and can be combined.
+| Parameter | Description |
+| --- | --- |
+| `count` | Maximum jobs per feed page: 1–100, default 100. Integer values are clamped to this range; non-integers return 400. |
+| `cursor` | Opaque `nextCursor` from the previous response. Keep all effective filters and `order` unchanged. Valid for 24 hours from the first request. |
+| `geo` | One or more location slugs, such as `usa,canada,europe`. Discover them with `get=locations`. |
+| `industry` | One or more category slugs, such as `engineering,data-science`. Discover them with `get=industries`. |
+| `tag` | Keyword query, 2–70 characters after normalization. Comma-separated alternatives use OR; each alternative needs at least 2 characters. Words within an alternative use AND; double quotes group a phrase. |
+| `level` | Up to 10 comma-separated values from the fixed experience-level list below. Exact slug matching. |
+| `type` | Up to 10 comma-separated values from the fixed employment-type list below. Exact slug matching. |
+| `employer` | Up to 10 comma-separated canonical `companySlug` values returned by jobs. Use returned slugs rather than guessing from company names. |
+| `order` | `newest` (default), `match`, `title-az`, or `title-za`. `match` requires `tag`. |
+| `get` | Return a dictionary: `locations`, `industries`, `levels`, or `types`. Cannot be combined with `cursor` or `jobId`. |
+| `jobId` | One positive Jobicy ID, up to `9007199254740991`. Retrieve a full active vacancy. Cannot be combined with `count`, `get`, `cursor`, or feed filters. |
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `count` | integer | Maximum jobs per page. Default: `200`; accepted range: `1–200`. Use `100` for smaller pages. The final page can contain fewer jobs. |
-| `cursor` | string | Opaque continuation token from the previous response's `nextCursor`. Omit it for the first page and pass it unchanged, URL-encoded, to continue. Jobs feed only; valid for 24 hours from the first request. |
-| `geo` | string | Geographic eligibility slug, such as `usa`, `europe`, `apac`, or `anywhere`. |
-| `industry` | string | Job category slug, such as `engineering`, `marketing`, or `data-science`. |
-| `tag` | string | Keyword search across available job content. Accepted length: `3–50` characters. |
+Alternatives within a filter use OR; different filters use AND. Empty optional filters and unknown parameter names are ignored. Recognized parameters must have scalar string values in the HTTP query; array syntax such as `level[]=senior` returns 400. Slug case and surrounding whitespace are normalized. A well-formed unknown employer returns an empty result.
 
-Example:
+A country filter also includes matching unrestricted listings. `geo=anywhere` selects worldwide eligibility, including listings without a region restriction. Compatibility aliases remain accepted, including `development` → `engineering`, `analytics` → `data-science`, `support` → `supporting`, `eu` → `europe`, and `uae` → `united-arab-emirates`.
 
 ```text
-https://jobicy.com/api/jobs?count=20&geo=usa&industry=marketing&tag=seo
+https://jobicy.com/api/jobs?level=junior,midweight&type=contract,part-time
+https://jobicy.com/api/jobs?geo=usa,canada&industry=engineering&tag=python,react
+https://jobicy.com/api/jobs?employer=COMPANY_SLUG_FROM_A_JOB
 ```
+
+### Experience Levels and Employment Types
+
+The exact supported slugs are:
+
+| Filter | Allowed values |
+| --- | --- |
+| `level` | `director`, `entry-level`, `junior`, `midweight`, `senior` |
+| `type` | `contract`, `full-time`, `internship`, `part-time` |
+
+`internship` is an employment type, not an experience level. `type=internship` is valid; `level=internship` returns 400. Unsupported values reject the entire filter, including mixed lists such as `level=senior,internship`. Filters do not automatically match descendant taxonomy terms.
+
+`get=levels` and `get=types` return supported terms present in Jobicy's taxonomies, with their IDs, display names, and canonical slugs. `jobLevelSlugs` and `jobTypeSlugs` contain only supported slugs. Unsupported legacy labels are omitted without hiding the vacancy; `jobLevel` is `Any` when no supported level is assigned.
+
+### Ordering
+
+| `order` | Behavior |
+| --- | --- |
+| `newest` | Publication time in UTC, newest first. |
+| `match` | Keyword relevance; requires `tag`. Each positive term scores once per matching field: title 4, excerpt 2, description 1. |
+| `title-az` | First 160 lower-case title characters, ascending binary order. |
+| `title-za` | First 160 lower-case title characters, descending binary order. |
+
+All orders use descending job ID as the final tie-breaker. Salary sorting is not supported. A job edited during a title or keyword traversal can move in the ordering; deduplicate stored results by `id`.
 
 ### Cursor Pagination
 
-Cursor pagination is the preferred way to page through the jobs feed. It is available for both the public and Commercial Jobs APIs.
+1. Start without `cursor`, with your chosen filters and `order`.
+2. Pass the response's exact `nextCursor` back as `cursor`, URL-encoded.
+3. Stop when `nextCursor` is `null` and `hasMore` is `false`.
 
-1. Make the first request without `cursor`, using your chosen `count`, `geo`, `industry`, and `tag`.
-2. Read `nextCursor` from the response. If it is a string, pass that exact value back as `?cursor=` alongside the same filters.
-3. Continue until `nextCursor` is `null` and `hasMore` is `false`.
-
-First page:
-
-```text
-https://jobicy.com/api/jobs?count=100&geo=usa&industry=engineering
-```
-
-Next page:
-
-```text
-https://jobicy.com/api/jobs?count=100&geo=usa&industry=engineering&cursor=NEXT_CURSOR
-```
-
-Replace `NEXT_CURSOR` with the actual `nextCursor` value returned by the previous response. Use a query-string builder to URL-encode it. Treat cursors as opaque tokens; do not decode, edit, or construct them.
-
-#### Window and cursor rules
-
-- The feed is limited to publication dates within the last **7 days** for both public and Commercial requests. The page-size limit does not impose a separate total-record cap within that window.
-- Jobs are ordered by publication time in UTC, newest first, then by descending job ID when publication times are equal.
-- The upper publication boundary is fixed at the start of a traversal. The lower boundary is checked on each request, so jobs older than 7 days can drop out during pagination.
-- Keep `geo`, `industry`, and `tag` unchanged between pages. The page size can change within the accepted range.
-- Cursors expire **24 hours after the first request**. Later pages do not extend that lifetime.
-- An expired or modified cursor, or a cursor used with different filters, returns HTTP `400` with `success: false` and an `error` message. Omit `cursor` to start again.
-- A cursor continues toward older records. Start a new traversal without `cursor` when checking for newly available jobs.
-- Deduplicate stored jobs by `id`. A job leaving the 7-day window can still be open; its absence from the feed does not indicate closure.
-- Cursors are not API keys. Public requests need no authentication. For Commercial access, send `Authorization: Bearer API_KEY` on every page; existing per-key billing rules apply only to returned jobs.
-- `cursor` is supported by the REST jobs feed, not by the `get=locations` or `get=industries` requests.
-
-#### JavaScript: retrieve all available pages
+Both publication boundaries are fixed when the traversal starts. The cursor expires 24 hours after the first request; later pages do not renew it. Keep `geo`, `industry`, `tag`, `level`, `type`, `employer`, and `order` unchanged. `count` may change within its accepted range. A modified/expired cursor or mismatched filters/order returns 400; start a new traversal without a cursor.
 
 ```javascript
-const params = new URLSearchParams({
-  count: "100",
-  geo: "usa",
-  industry: "engineering",
-});
+const params = new URLSearchParams({ count: "100", level: "senior", type: "full-time" });
+const seen = new Set();
 let nextCursor = null;
 
 do {
-  if (nextCursor) {
-    params.set("cursor", nextCursor);
-  }
-
-  const response = await fetch(
-    `https://jobicy.com/api/jobs?${params}`,
-    { headers: { Accept: "application/json" } }
-  );
+  if (nextCursor) params.set("cursor", nextCursor);
+  const response = await fetch(`https://jobicy.com/api/jobs?${params}`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(30000),
+  });
   const data = await response.json();
-
   if (!response.ok || data.success === false) {
     throw new Error(data.error || `HTTP ${response.status}`);
   }
-
   for (const job of data.jobs) {
-    console.log(job);
+    if (!seen.has(job.id)) {
+      seen.add(job.id);
+      console.log(job);
+    }
   }
-
   nextCursor = data.nextCursor;
 } while (nextCursor);
 ```
 
-#### Python: retrieve all available pages
+Cursors are not API keys. For Commercial access, send your Bearer key on every page. Dictionary requests, single-job lookup, and batch status checks do not use cursors.
 
-```python
-import requests
+### Single Job Lookup
 
-params = {"count": 100, "geo": "europe", "industry": "marketing"}
+Use an ID returned by the feed. The ID below is illustrative:
 
-while True:
-    response = requests.get(
-        "https://jobicy.com/api/jobs",
-        params=params,
-        headers={"Accept": "application/json"},
-        timeout=30,
-    )
-    response.raise_for_status()
-    data = response.json()
+```http
+GET https://jobicy.com/api/jobs?jobId=123456
+```
 
-    if data.get("success") is False:
-        raise RuntimeError(data.get("error", "API request failed"))
+| HTTP status | Meaning |
+| --- | --- |
+| 200 | Active vacancy; the usual response envelope contains exactly one complete object in `jobs`, `jobCount: 1`, `hasMore: false`, and `nextCursor: null`. |
+| 410 | Closed, filled, or expired vacancy. |
+| 404 | Unknown or not publicly available, including hidden, draft, or password-protected jobs. |
 
-    for job in data["jobs"]:
-        print(job)
+This GET-only lookup bypasses the seven-day feed window and three-hour publication delay. Send only `jobId`, optionally with Commercial authorization. Combining it with feed parameters returns 400. Errors use `success: false` and `error`.
 
-    next_cursor = data.get("nextCursor")
-    if not next_cursor:
-        break
+Runnable examples (replace the placeholder with a real ID):
 
-    params["cursor"] = next_cursor
+```bash
+node examples/job.js 123456
+python examples/job.py 123456
+php examples/job.php 123456
+bash examples/job.sh 123456
 ```
 
 ### Batch Status Check
 
-Use stored Jobicy IDs to check whether listings are still open without downloading descriptions again:
+Check stored IDs without downloading descriptions:
 
 ```http
 GET https://jobicy.com/api/jobs/status?ids=123456,123457,123458
 ```
 
-```bash
-curl --fail-with-body --max-time 30 "https://jobicy.com/api/jobs/status?ids=123456,123457,123458"
-```
-
-Illustrative response; these IDs are placeholders:
+Illustrative response:
 
 ```json
 {
-  "apiVersion": "2.2.18",
-  "checkedAt": "2026-10-01T12:00:00+00:00",
+  "apiVersion": "2.4.1",
+  "checkedAt": "2026-11-30T19:00:00+00:00",
   "count": 3,
   "jobs": [
     {"id": 123456, "status": "active"},
@@ -254,189 +230,129 @@ Illustrative response; these IDs are placeholders:
 }
 ```
 
-| Status | Meaning |
-| --- | --- |
-| `active` | A public Jobicy listing that is open, regardless of its publication date. |
-| `closed` | A listing marked expired, filled, or past its valid expiration date. |
-| `unknown` | The ID is missing, deleted, not public, password protected, or excluded from the API. This does not confirm closure. |
+- `active`: publicly available and open; `closed`: expired, filled, or past expiry; `unknown`: missing or not publicly available. `unknown` is not confirmation of closure.
+- Send 1–100 comma-separated positive IDs, no greater than `9007199254740991`, without signs or leading zeros. The limit counts supplied IDs before deduplication; distinct IDs are returned in first-occurrence order.
+- Missing/malformed IDs return 400. Unknown parameter names are ignored; recognized array-form parameters are invalid. Only GET is supported; other methods return 405. An all-unknown result still returns 200.
+- Status reflects Jobicy's records, not a live request to an employer's ATS. `checkedAt` is response-generation time, not proof of a data refresh at that instant. Underlying public data is normally refreshed approximately every 10 minutes; honor response cache headers.
+- Status checks bypass the feed's publication window and cost zero. An optional Bearer key is validated normally and adds `total_request_cost: 0`; it does not mark jobs purchased. Authorized responses are private and no-store.
 
-- `ids` is required: 1–100 comma-separated positive integer IDs, each no greater than `9007199254740991`. Use IDs returned by Jobicy, without signs or leading zeros. Surrounding whitespace is ignored.
-- The 100-ID limit counts supplied values before deduplication. Each distinct ID is returned once, in first-occurrence order; `count` is the number of returned records.
-- A malformed ID or unsupported parameter rejects the entire request with HTTP 400. Only GET is supported; other methods return HTTP 405 with `Allow: GET`. Even an all-`unknown` result returns HTTP 200.
-- This endpoint is independent of the feed's seven-day publication window. A job dropping out of the feed does not imply it has closed. Split larger stored lists into batches of at most 100 IDs.
-- Status reflects Jobicy's records, not a live request to a third-party applicant tracking system. `checkedAt` is the check time in UTC; cached public responses can be up to 60 seconds old.
-- No API key is required. Checking statuses is free for public and Commercial API users. An optional `Authorization: Bearer API_KEY` uses normal key, account, and IP checks and adds `total_request_cost: 0`; it does not charge the wallet or mark jobs as purchased. Authorized responses use `private, no-store`.
-- Respect API rate limits and retry HTTP 429 according to `Retry-After` when provided. Keep `unknown` separate from `closed`, and do not convert request failures into job closures.
-
-JavaScript:
-
-```javascript
-const ids = [123456, 123457, 123458];
-const url = new URL("https://jobicy.com/api/jobs/status");
-url.searchParams.set("ids", ids.join(","));
-const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
-if (!response.ok) throw new Error(`HTTP ${response.status}`);
-const data = await response.json();
-console.log(data.jobs);
+```bash
+node examples/status.js 123456,123457
+python examples/status.py 123456,123457
+php examples/status.php 123456,123457
+bash examples/status.sh 123456,123457
 ```
 
-Python:
-
-```python
-response = requests.get(
-    "https://jobicy.com/api/jobs/status",
-    params={"ids": "123456,123457,123458"},
-    timeout=30,
-)
-response.raise_for_status()
-print(response.json()["jobs"])
-```
-
-Runnable Node.js, Python, PHP, and cURL examples are in [`examples/status.*`](./examples/). The reusable [Node.js and Python clients](https://github.com/Jobicy/jobicy-api-examples) validate ID batches and returned statuses.
+These REST lookups do not imply equivalent MCP tools.
 
 ### Taxonomies
-
-Retrieve the current filter values before storing location or category slugs in a production integration:
 
 ```text
 https://jobicy.com/api/jobs?get=locations
 https://jobicy.com/api/jobs?get=industries
+https://jobicy.com/api/jobs?get=levels
+https://jobicy.com/api/jobs?get=types
 ```
 
-Use the returned `geoSlug` and `industrySlug` values instead of maintaining hardcoded taxonomy lists. Available locations and industries can change as Jobicy expands its coverage.
+Use `geoSlug`, `industrySlug`, `levelSlug`, and `typeSlug` for filtering. Level records contain `levelID/levelName/levelSlug`; type records contain `typeID/typeName/typeSlug`. Location and category coverage can change; level/type values are restricted to the fixed lists above. For employers, use `companySlug` returned by jobs.
 
-The following deprecated category slugs remain supported for backward compatibility:
-
-| Deprecated slug | Current slug |
-| --- | --- |
-| `dev` | `engineering` |
-| `e-commerce` | `management` |
-| `video-audio-production` | `design-multimedia` |
-| `translation-localization` | `copywriting` |
-| `smm` | `marketing` |
+Deprecated category aliases remain accepted, including `dev` → `engineering`, `e-commerce` → `management`, `video-audio-production` → `design-multimedia`, `translation-localization` → `copywriting`, and `smm` → `marketing`.
 
 ### Response Fields
 
-The response contains page metadata and a `jobs` array.
+| Response field | Description |
+| --- | --- |
+| `jobs` | Listings on this page. An empty array is a successful result. |
+| `jobCount` | Returned count, not the total across all pages. |
+| `nextCursor` / `hasMore` | Continuation token or null, and whether a next page was available. |
+| `lastUpdate` | Publication date of the first job in the selected order, or an empty string; not a modification watermark. |
+| `appliedFilters` | Normalized effective filters, page size, and incoming cursor when supplied. |
+| `apiVersion` | Implementation version. |
+| `success` / `statusCode` | Successful responses contain `true` and `200`. Errors contain `success: false` and `error`. |
 
-| Response field | Type | Description |
-| --- | --- | --- |
-| `jobs` | array | Jobs returned on this page. |
-| `jobCount` | integer | Number of jobs returned on this page, not the total available. |
-| `nextCursor` | string or null | Continuation token for the next request. `null` means there is no next page in this response. |
-| `hasMore` | boolean | Whether another matching job was available when this page was generated. |
-| `lastUpdate` | date-time or empty string | Publication date of the newest job on this page; empty when no jobs match. |
-| `appliedFilters` | object | Applied page size, filters, and incoming cursor when supplied. |
-| `apiVersion` | string | API version. |
-| `success` | boolean | `true` for a successful response; `false` for an error response. |
-| `statusCode` | integer | HTTP status included in successful responses. Errors contain `success: false` and `error`. |
+| Job field | Description |
+| --- | --- |
+| `id`, `jobSlug` | Stable numeric listing ID and ID-plus-URL-slug identifier. Deduplicate by `id`. |
+| `url` | Jobicy URL for public requests; original application URL when available for Commercial access. |
+| `jobTitle` | Title. |
+| `companyName`, `companyLogo` | Company display name and logo URL; the logo can be `false`. |
+| `companySlug` | Canonical company profile slug for `employer`, or null when no company is linked. Independent of the display name. |
+| `jobIndustry` | Category display names. |
+| `jobType`, `jobTypeSlugs` | Employment display values and canonical supported type slugs. |
+| `jobGeo` | Human-readable eligibility, or `Anywhere` for no region restriction. |
+| `jobLevel`, `jobLevelSlugs` | Supported level display values and canonical slugs; `Any` and an empty array when none is assigned. |
+| `jobExcerpt`, `jobDescription` | Summary and full HTML description. Sanitize HTML before rendering. |
+| `pubDate` | Publication date-time in ISO 8601 format. |
+| `expiryDate` | Scheduled expiry as UTC ISO 8601, or null when no valid expiry is set. A listing can close earlier. |
+| `salaryMin`, `salaryMax` | Optional salary bounds for `salaryPeriod`, in `salaryCurrency`. |
+| `salaryCurrency`, `salaryPeriod` | Optional currency and pay interval; do not compare amounts across currencies or intervals without normalization. |
+| `job_request_cost` | Commercial only: USD charged for this listing in this response. |
 
-Each job can contain the following fields:
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `id` | integer | Unique Jobicy job ID. |
-| `url` | string | Canonical Jobicy job URL. |
-| `jobSlug` | string | Job identifier and URL slug. |
-| `jobTitle` | string | Job title. |
-| `companyName` | string | Company name. |
-| `companyLogo` | string | Company logo URL when available. |
-| `jobIndustry` | array | Job category names. |
-| `jobType` | array | Employment types, such as `full-time`, `contract`, `part-time`, or `internship`. |
-| `jobGeo` | string | Geographic employment restriction, or `Anywhere` when no region is specified. |
-| `jobLevel` | string | Seniority level, or `Any` when no level is specified. |
-| `jobExcerpt` | string | Job description excerpt of up to 55 words. |
-| `jobDescription` | HTML string | Full job description in HTML. |
-| `pubDate` | date-time | Publication date and time in ISO 8601 format. |
-| `salaryMin` | number | Minimum salary when available. |
-| `salaryMax` | number | Maximum salary when available. |
-| `salaryCurrency` | string | ISO 4217 salary currency code when available. |
-| `salaryPeriod` | string | Salary interval, such as `hourly`, `monthly`, or `yearly`, when available. |
-
-Example response: a final page with one matching job. The dates and listing below are illustrative.
+Illustrative final page:
 
 ```json
 {
-  "apiVersion": "2.2.18",
+  "apiVersion": "2.4.1",
   "documentationUrl": "https://jobi.cy/apidocs",
   "jobCount": 1,
-  "lastUpdate": "2026-09-30T12:00:00+00:00",
+  "lastUpdate": "2026-11-30T12:00:00+00:00",
   "nextCursor": null,
   "hasMore": false,
-  "appliedFilters": {"count": 100},
-  "jobs": [
-    {
-      "id": 123456,
-      "url": "https://jobicy.com/jobs/example-role",
-      "jobSlug": "123456-example-role",
-      "jobTitle": "Senior Product Designer",
-      "companyName": "Example Company",
-      "companyLogo": "https://example.com/logo.png",
-      "jobIndustry": ["Creative & Design"],
-      "jobType": ["Full-Time"],
-      "jobGeo": "Anywhere",
-      "jobLevel": "Senior",
-      "jobExcerpt": "A short summary of the role and its main responsibilities.",
-      "jobDescription": "<p>Complete HTML job description</p>",
-      "pubDate": "2026-09-30T12:00:00+00:00",
-      "salaryMin": 90000,
-      "salaryMax": 125000,
-      "salaryCurrency": "USD",
-      "salaryPeriod": "yearly"
-    }
-  ],
+  "appliedFilters": {"count": 100, "level": "senior", "type": "full-time"},
+  "jobs": [{
+    "id": 123456,
+    "url": "https://jobicy.com/jobs/example-role",
+    "jobSlug": "123456-example-role",
+    "jobTitle": "Senior Product Designer",
+    "companyName": "Example Company",
+    "companySlug": "example-company",
+    "companyLogo": false,
+    "jobIndustry": ["Creative & Design"],
+    "jobType": ["Full-Time"],
+    "jobTypeSlugs": ["full-time"],
+    "jobGeo": "Anywhere",
+    "jobLevel": "Senior",
+    "jobLevelSlugs": ["senior"],
+    "jobExcerpt": "A short summary of the role.",
+    "jobDescription": "<p>Complete HTML job description</p>",
+    "pubDate": "2026-11-30T12:00:00+00:00",
+    "expiryDate": "2026-12-30T23:59:59+00:00"
+  }],
   "statusCode": 200,
   "success": true
 }
 ```
 
-Optional fields can be absent or empty when an employer has not supplied the corresponding information.
+Use `expiryDate` to plan refreshes, and status lookup to detect early closure. Feed absence, an unknown status, and a request failure are not proof that a job closed.
 
-### API Examples
+### Commercial Access
 
-Latest 20 jobs mentioning Python:
+Create a key at [jobicy.com/api-dashboard](https://jobicy.com/api-dashboard) and send it from your server:
 
-```text
-https://jobicy.com/api/jobs?count=20&tag=python
+```bash
+curl --fail-with-body --max-time 30 'https://jobicy.com/api/jobs?count=10' \
+  -H "Authorization: Bearer $JOBICY_API_KEY"
 ```
 
-Latest 15 jobs available in Canada:
+Keep keys out of client-side code, query strings, repositories, and logs. Commercial GET requests can debit the API wallet: a job with an original application URL costs **USD 0.010 once per API key**. Feed retrievals and `jobId` lookup share purchase history across the unified and legacy endpoints. Repeat retrievals and jobs without a direct application URL cost zero. The response adds per-job `job_request_cost` and top-level `total_request_cost`.
 
-```text
-https://jobicy.com/api/jobs?count=15&geo=canada
-```
+The `url` field contains the original application URL when available. Commercial access does not require attribution. Batch status and taxonomy lookups cost zero; key/account/IP restrictions still apply. Authorized responses are private and no-store.
 
-Latest 30 Content & Editorial jobs available in the USA:
+### Errors and Production Recommendations
 
-```text
-https://jobicy.com/api/jobs?count=30&geo=usa&industry=copywriting
-```
+| HTTP status | Meaning |
+| --- | --- |
+| 400 | Invalid recognized parameter, unsupported level/type/order, invalid ID, or invalid/expired/mismatched cursor. |
+| 401 / 403 | Invalid authorization or restricted access. |
+| 402 | Commercial payment or budget requirement; inspect the error. |
+| 404 / 410 | Single-job lookup: unavailable/unknown or closed. |
+| 405 | Use GET for single-job and batch status lookup. |
+| 429 | Rate limit or temporary commercial protection; follow `Retry-After` when supplied. |
+| 500 / 503 | Service temporarily unavailable; retry with backoff. |
 
-Latest 10 Customer Support & Success jobs:
+Check status and Content-Type before parsing JSON: nginx or Cloudflare can produce a different error format. Use timeouts, cache public responses according to their headers, and back off on 429/temporary failures. The Jobs API quota is shared across its endpoints; the documented limit is 30 requests per second per IP with a limited burst allowance.
 
-```text
-https://jobicy.com/api/jobs?count=10&industry=supporting
-```
-
-Latest 10 jobs explicitly available anywhere:
-
-```text
-https://jobicy.com/api/jobs?count=10&geo=anywhere
-```
-
-### Production Recommendations
-
-- Check the HTTP status before parsing the response.
-- Discover current filter slugs through the taxonomy endpoints.
-- Treat salary and other optional fields as nullable.
-- Treat `jobDescription` as HTML and sanitize it according to the security rules of your application before rendering it.
-- Preserve the canonical Jobicy `url` when displaying or referencing a listing.
-- Cache responses where appropriate and avoid unnecessary repeated requests.
-- Handle an empty `jobs` array as a valid response and allow users to broaden their filters.
-- Follow `nextCursor` sequentially to complete a synchronization pass; stop when it is `null`.
-- Store jobs by `id` to avoid duplicates, and handle HTTP `400` cursor errors by starting a new traversal.
-- Start each new synchronization pass without a cursor to discover newly available jobs.
-- Do not schedule new automated synchronization passes more frequently than once per hour.
+Start automated synchronization passes no more than once per hour; sequential cursor requests within a pass are allowed. Keep passes away from minute 00. Preserve public source attribution and returned URLs, sanitize HTML, deduplicate by ID, and keep confirmed closure separate from unknown status or network failures.
 
 ## MCP Server for AI Agents
 
@@ -602,7 +518,7 @@ The preferred RSS parameters match the REST API. Legacy parameter names remain s
 | Preferred parameter | Legacy parameter | Description |
 | --- | --- | --- |
 | `industry` | `job_categories` | Category slug or comma-separated category slugs. |
-| `type` | `job_types` | Employment type, such as `full-time`, `freelance`, `contract`, or `part-time`. |
+| `type` | `job_types` | Employment type, such as `full-time`, `contract`, `internship`, or `part-time`. |
 | `tag` | `search_keywords` | Keyword search. |
 | `geo` | `search_region` | Geographic eligibility slug. |
 
@@ -676,9 +592,9 @@ Browse available applets: [ifttt.com/job](https://ifttt.com/job)
 The Jobicy API, MCP server, and RSS feeds are designed for websites, applications, newsletters, research tools, AI products, job boards, internal applications, and other services that help users discover remote work opportunities.
 
 1. You may use Jobicy listings in your own products and user experiences without requesting individual permission.
-2. Keep Jobicy as the original source and preserve the canonical Jobicy job URL when displaying a listing.
+2. For public access, keep Jobicy as the original source and preserve the returned Jobicy URL. Commercial access uses the returned application URL when available and does not require attribution.
 3. You may create your own interfaces, summaries, categories, search experiences, and additional context around listings.
-4. Do not present Jobicy listings as your own original job postings or remove source attribution.
+4. Do not present Jobicy listings as your own original job postings; preserve attribution required for public access.
 5. Cache responses where appropriate and do not start new automated polling or synchronization passes more frequently than once per hour. Cursor requests may be made sequentially to complete an API synchronization pass.
 6. Do not use Jobicy data to create spam networks, misleading job databases, or services that negatively affect employers, candidates, or platform stability.
 7. Excessive requests, intentional overloading, content misrepresentation, or abusive activity may result in restricted access.
