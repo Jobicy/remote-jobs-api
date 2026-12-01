@@ -117,12 +117,12 @@ paths:
       - name: tag
         in: query
         required: false
-        description: Keyword search, 2–70 characters after normalization. Comma-separated alternatives use OR; each
+        description: Keyword search, 2–140 characters after normalization. Comma-separated alternatives use OR; each
           alternative needs at least 2 characters. Words use AND and quoted phrases are supported.
         schema:
           type: string
           minLength: 2
-          maxLength: 70
+          maxLength: 140
         examples:
           python:
             value: python

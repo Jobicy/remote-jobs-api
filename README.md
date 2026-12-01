@@ -103,7 +103,7 @@ Import either format into Postman, Swagger UI, or compatible client-generation t
 | `cursor` | Opaque `nextCursor` from the previous response. Keep all effective filters and `order` unchanged. Valid for 24 hours from the first request. |
 | `geo` | One or more location slugs, such as `usa,canada,europe`. Discover them with `get=locations`. |
 | `industry` | One or more category slugs, such as `engineering,data-science`. Discover them with `get=industries`. |
-| `tag` | Keyword query, 2–70 characters after normalization. Comma-separated alternatives use OR; each alternative needs at least 2 characters. Words within an alternative use AND; double quotes group a phrase. |
+| `tag` | Keyword query, 2–140 characters after normalization. Comma-separated alternatives use OR; each alternative needs at least 2 characters. Words within an alternative use AND; double quotes group a phrase. |
 | `level` | Up to 10 comma-separated values from the fixed experience-level list below. Exact slug matching. |
 | `type` | Up to 10 comma-separated values from the fixed employment-type list below. Exact slug matching. |
 | `employer` | Up to 10 comma-separated canonical `companySlug` values returned by jobs. Use returned slugs rather than guessing from company names. |
@@ -616,3 +616,4 @@ The MIT License applies to the repository code and examples. It does not transfe
 - Filtered RSS feeds
 - Free public access
 - No API key required
+
